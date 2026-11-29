@@ -13,7 +13,7 @@
 5. **Acil Durum Eve Dönüş (Failsafe RTL):** Batarya %20'nin altına düştüğünde veya bağlantı koptuğunda görevi yarıda kesip eve dönmelidir. *Gerekliliği:* Aracın düşmesini veya kaybolmasını önler. *Yazılımsal Yaklaşım:* ArduPilot içerisindeki `BATT_LOW_ACTION` ve `FS_THR_ENABLE` parametrelerinin yapılandırılmasıyla çözülür.
 
 ## 3. Flowchart (Akış Şeması)
-![Flowchart](flowchart.png)
+![Flowchart](flowchart.drawio.png)
 
 ## 4. Pseudocode (Sözde Kod)
 ```text
@@ -24,15 +24,38 @@ BAŞLA
   DEĞİLSE:
     Yer istasyonundan görev koordinat listesini al
     Motorları başlat (ARM) ve 30 metre irtifaya yüksel (TAKEOFF)
-
-  LİSTEDEKİ her bir hedef nokta İÇİN:
-    Hedef noktaya doğru ilerle
-    HER 15 metrede bir kamerayı tetikle ve fotoğraf çek
     
-    EĞER batarya < %20 ise VEYA kumanda sinyali koptuysa:
-      Döngüyü kır (BREAK)
-      Acil durum moduna geç ve kalkış noktasına dön (RTL) -> BİTİR
-  
-  Tüm noktalar tamamlandığında kalkış noktasına dön (RTL)
-  Yere güvenli iniş yap ve motorları durdur (DISARM)
+    LİSTEDEKİ her bir hedef nokta İÇİN:
+      Hedef noktaya doğru ilerle
+      HER 15 metrede bir kamerayı tetikle ve fotoğraf çek
+      
+      EĞER batarya < %20 ise VEYA kumanda sinyali koptuysa:
+        Döngüyü kır (BREAK)
+        Acil durum moduna geç ve kalkış noktasına dön (RTL) -> BİTİR
+        
+    Tüm noktalar tamamlandığında kalkış noktasına dön (RTL)
+    Yere güvenli iniş yap ve motorları durdur (DISARM)
 BİTİR
+```
+## 5. Sistem ve Veri Akış Diyagramı 
+![Sistem Diyagramı](sistem.drawio.png)
+GPS & Pusula -> Uçuş Kontrol Kartı: Konum (enlem/boylam) ve yön bilgisi (UART/I2C).
+
+IMU & Barometre -> Uçuş Kontrol Kartı: Eğim açısı ve irtifa bilgisi.
+
+Uçuş Kontrol Kartı -> ESC & Motorlar: Motor dönüş hızı sinyalleri (PWM).
+
+Uçuş Kontrol Kartı -> Kamera: Fotoğraf çekme tetikleme sinyali (PWM).
+
+Uçuş Kontrol Kartı <-> Yer Kontrol İstasyonu: Telemetri verileri ve otonom görev komutları (MAVLink / Radyo Frekansı).
+
+## 6. Olası Sorunlar ve Çözüm Önerileri
+Uçuş Sırasında GPS Sinyalinin Zayıflaması: Nedeni: Yüksek binalar veya atmosferik parazitler. Etkisi: Drone konumunu kaybedip rüzgarla sürüklenebilir. Çözüm: GPS uydu sayısı 8'in altına düştüğünde yazılımın otomatik olarak AltHold (irtifa sabitleme) moduna geçip yer istasyonuna sesli uyarı vermesi.
+
+Bataryanın Beklenenden Hızlı Tükenmesi: Nedeni: Şiddetli karşı rüzgar veya soğuk hava. Etkisi: Görev bitmeden drone'un havada enerjisinin bitip düşmesi. Çözüm: Voltaj bazlı dinamik Failsafe ayarlayarak pil %25'e indiğinde görevi durdurup eve dönüş (RTL) başlatmak.
+
+Kamera Tetikleme Gecikmesi (Bulanık Fotoğraf): Nedeni: Drone'un çok hızlı uçarken fotoğraf çekmesi. Etkisi: Harita üretiminde fotoğrafların birleştirilememesi. Çözüm: Görev planlamasında uçuş hızını 5 m/s ile sınırlandırmak veya fotoğraf çekim anında drone'u 1 saniye yavaşlatmak.
+
+Telemetri Bağlantısının Kopması: Nedeni: Menzil dışına çıkılması veya araya tepe/engel girmesi. Etkisi: Yer istasyonundan aracın takip edilememesi. Çözüm: 10 saniye boyunca yer istasyonundan sinyal alınamazsa GCS Failsafe özelliğini aktif edip aracı eve döndürmek.
+
+Pusula (Manyetometre) Sapması: Nedeni: Motor kablolarının yarattığı manyetik alan. Etkisi: Drone'un düz çizgi yerine kendi etrafında daireler çizerek savrulması. Çözüm: GPS/Pusula modülünü gövdeden uzaklaştıracak yüksek bir ayak (mast) üzerine monte etmek ve uçuş öncesi kalibrasyon yapmak.
